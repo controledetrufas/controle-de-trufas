@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Controle de Trufas - App iPhone</title>
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background:#f2f2f7; color:#1c1c1e; }
+  header { background:#ff3b30; color:white; padding:1rem; text-align:center; font-size:1.5rem; font-weight:bold; }
+  
+  nav { display:flex; background:#ff453a; }
+  nav button { flex:1; padding:0.8rem; border:none; background:#ff453a; color:white; font-weight:bold; font-size:1rem; cursor:pointer; transition:0.3s; border-bottom:3px solid transparent; }
+  nav button.active { background:#ff3b30; border-bottom:3px solid #fff; }
+  
+  section { display:none; padding:1rem; }
+  section.active { display:block; }
+  
+  label { display:block; margin-top:0.8rem; font-weight:bold; }
+  input, select, button { width:100%; padding:0.6rem; margin-top:0.3rem; border-radius:10px; border:1px solid #ccc; font-size:1rem; }
+  button { background:#ff3b30; color:white; font-weight:bold; cursor:pointer; border:none; }
+  button:hover { opacity:0.9; }
+  
+  table { width:100%; border-collapse:collapse; margin-top:1rem; border-radius:12px; overflow:hidden; background:white; box-shadow:0 2px 5px rgba(0,0,0,0.1); }
+  th, td { padding:0.7rem; text-align:center; border-bottom:1px solid #eee; font-size:0.95rem; }
+  th { background:#f9f9f9; font-weight:bold; }
+  tr:last-child td { border-bottom:none; }
+  
+  img { max-width:60px; max-height:60px; border-radius:8px; }
+  .flex-row { display:flex; gap:0.5rem; align-items:center; }
+  input[type=number] { width:70px; }
+  .total { font-weight:bold; margin-top:1rem; text-align:right; font-size:1.1rem; }
+  .small-btn { padding:0.3rem 0.6rem; background:#ff3b30; color:white; border-radius:8px; font-size:0.8rem; cursor:pointer; }
+  .small-btn:hover { opacity:0.9; }
+  .form-group { margin-bottom:1rem; }
+</style>
+</head>
+<body>
+<header>Controle de Trufas</header>
+<nav>
+  <button class="tab-btn active" data-tab="pontos">Pontos de Venda</button>
+  <button class="tab-btn" data-tab="sabores">Sabores</button>
+  <button class="tab-btn" data-tab="vendas">Vendas</button>
+  <button class="tab-btn" data-tab="historico">Histórico</button>
+</nav>
+
+<!-- PONTOS -->
+<section id="pontos" class="active">
+  <h2>Pontos de Venda</h2>
+  <div class="form-group">
+    <label>Nome:</label><input type="text" id="pvNome">
+    <label>Endereço:</label><input type="text" id="pvEndereco">
+    <label>Telefone:</label><input type="text" id="pvTelefone">
+    <label>Foto:</label><input type="file" id="pvFoto">
+    <button onclick="addPonto()">Adicionar Ponto</button>
+  </div>
+  <table id="pontosTable">
+    <thead><tr><th>Nome</th><th>Endereço</th><th>Telefone</th><th>Foto</th><th>Ações</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</section>
+
+<!-- SABORES -->
+<section id="sabores">
+  <h2>Sabores</h2>
+  <div class="form-group">
+    <label>Nome:</label><input type="text" id="saborNome">
+    <label>Foto:</label><input type="file" id="saborFoto">
+    <button onclick="addSabor()">Adicionar Sabor</button>
+  </div>
+  <table id="saboresTable">
+    <thead><tr><th>Nome</th><th>Foto</th><th>Ações</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</section>
+
+<!-- VENDAS -->
+<section id="vendas">
+  <h2>Vendas</h2>
+  <div class="form-group">
+    <label>Ponto de Venda:</label>
+    <select id="vendaPonto"></select>
+    <label>Data da Venda:</label>
+    <input type="date" id="vendaData">
+  </div>
+  <table id="vendasFormTable">
+    <thead><tr><th>Sabor</th><th>Qtd</th><th>Preço Unit</th><th>Total</th><th>Troca</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <div class="total">Total Geral: R$ <span id="totalGeral">0.00</span></div>
+  <button onclick="registrarVenda()">Registrar Venda</button>
+
+  <h3>Histórico de Movimentos</h3>
+  <table id="vendasTable">
+    <thead><tr><th>Ponto</th><th>Data</th><th>Sabores</th><th>Total</th><th>Trocas</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</section>
+
+<!-- HISTÓRICO -->
+<section id="historico">
+  <h2>Histórico por Ponto</h2>
+  <label>Selecionar Ponto:</label>
+  <select id="historicoPonto" onchange="carregarHistorico()"></select>
+  <table id="historicoTable">
+    <thead><tr><th>Data</th><th>Sabores (Qtd / Trocas)</th><th>Total Produtos</th><th>Trocas Totais</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</section>
+
+<script>
+  // Abas
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+      document.querySelectorAll('section').forEach(s=>s.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  function save(key,val){ localStorage.setItem(key,JSON.stringify(val)); }
+  function load(key){ return JSON.parse(localStorage.getItem(key))||[]; }
+
+  // PONTOS
+  function addPonto() {
+    const n=document.getElementById('pvNome').value;
+    const e=document.getElementById('pvEndereco').value;
+    const t=document.getElementById('pvTelefone').value;
+    const f=document.getElementById('pvFoto');
+    if(!n) return alert('Preencha o nome');
+    const reader = new FileReader();
+    reader.onload = e2 => {
+      let pts = load('pontos');
+      pts.push({nome:n,endereco:e,telefone:t,foto:e2.target.result});
+      save('pontos',pts);
+      document.getElementById('pvNome').value='';
+      document.getElementById('pvEndereco').value='';
+      document.getElementById('pvTelefone').value='';
+      document.getElementById('pvFoto').value='';
+      renderPontos();
+      renderPontosSelect();
+    };
+    if(f.files[0]) reader.readAsDataURL(f.files[0]);
+    else reader.onload({target:{result:''}});
+  }
+
+  function renderPontos() {
+    const pts = load('pontos');
+    const tbody = document.querySelector('#pontosTable tbody');
+    tbody.innerHTML='';
+    pts.forEach((p,i)=>{
+      tbody.innerHTML+=`<tr>
+        <td>${p.nome}</td>
+        <td>${p.endereco}</td>
+        <td>${p.telefone}</td>
+        <td>${p.foto?'<img src="'+p.foto+'">':''}</td>
+        <td><button class="small-btn" onclick="deletePonto(${i})">Excluir</button></td>
+      </tr>`;
+    });
+  }
+
+  function deletePonto(i){
+    if(!confirm("Excluir ponto de venda?")) return;
+    let pts=load('pontos'); pts.splice(i,1); save('pontos',pts);
+    renderPontos(); renderPontosSelect();
+  }
+
+  function renderPontosSelect() {
+    const pts=load('pontos');
+    ['vendaPonto','historicoPonto'].forEach(selId=>{
+      const sel=document.getElementById(selId);
+      sel.innerHTML='<option value="">--Selecione--</option>';
+      pts.forEach((p,i)=>sel.innerHTML+=`<option value="${i}">${p.nome}</option>`);
+    });
+  }
+
+  // SABORES
+  function addSabor() {
+    const n=document.getElementById('saborNome').value;
+    const f=document.getElementById('saborFoto');
+    if(!n) return alert('Preencha o nome');
+    const reader=new FileReader();
+    reader.onload=e=>{
+      let sb=load('sabores');
+      sb.push({nome:n,foto:e.target.result});
+      save('sabores',sb);
+      document.getElementById('saborNome').value='';
+      document.getElementById('saborFoto').value='';
+      renderSabores();
+      renderVendasForm();
+    };
+    if(f.files[0]) reader.readAsDataURL(f.files[0]);
+    else reader.onload({target:{result:''}});
+  }
+
+  function renderSabores() {
+    const sb=load('sabores');
+    const tbody=document.querySelector('#saboresTable tbody');
+    tbody.innerHTML='';
+    sb.forEach((s,i)=>{
+      tbody.innerHTML+=`<tr>
+        <td>${s.nome}</td>
+        <td>${s.foto?'<img src="'+s.foto+'">':''}</td>
+        <td><button class="small-btn" onclick="deleteSabor(${i})">Excluir</button></td>
+      </tr>`;
+    });
+  }
+
+  function deleteSabor(i){
+    if(!confirm("Excluir sabor?")) return;
+    let sb=load('sabores'); sb.splice(i,1); save('sabores',sb);
+    renderSabores(); renderVendasForm();
+  }
+
+  // VENDAS FORM
+  function renderVendasForm() {
+    const sb=load('sabores');
+    const tbody=document.querySelector('#vendasFormTable tbody');
+    tbody.innerHTML='';
+    sb.forEach((s,i)=>{
+      tbody.innerHTML+=`<tr>
+        <td>${s.nome}</td>
+        <td><input type="number" min="0" value="0" id="qtd_${i}" oninput="atualizarTotalGeral()"></td>
+        <td><input type="number" min="0" step="0.01" value="0" id="preco_${i}" oninput="atualizarTotalGeral()"></td>
+        <td id="total_${i}">0.00</td>
+        <td><input type="number" min="0" value="0" id="troca_${i}"></td>
+      </tr>`;
+    });
+    atualizarTotalGeral();
+  }
+
+  function atualizarTotalGeral() {
+    const sb=load('sabores');
+    let totalG=0;
+    sb.forEach((s,i)=>{
+      const qtd=parseFloat(document.getElementById('qtd_'+i).value)||0;
+      const preco=parseFloat(document.getElementById('preco_'+i).value)||0;
+      const total=qtd*preco;
+      document.getElementById('total_'+i).textContent=total.toFixed(2);
+      totalG+=total;
+    });
+    document.getElementById('totalGeral').textContent=totalG.toFixed(2);
+  }
+
+  function registrarVenda() {
+    const pIndex=document.getElementById('vendaPonto').value;
+    const dataVenda=document.getElementById('vendaData').value;
+    if(pIndex==='') return alert('Selecione um ponto de venda');
+    if(!dataVenda) return alert('Escolha a data da venda');
+    const sb=load('sabores');
+    let vendas=load('vendas');
+    let vendaAtual={pontoIndex:pIndex,data:dataVenda,sabores:[],total:0,totTrocas:0};
+    sb.forEach((s,i)=>{
+      const qtd=parseInt(document.getElementById('qtd_'+i).value)||0;
+      const preco=parseFloat(document.getElementById('preco_'+i).value)||0;
+      const troca=parseInt(document.getElementById('troca_'+i).value)||0;
+      if(qtd>0 || troca>0){
+        vendaAtual.sabores.push({saborIndex:i,qtd,preco,troca});
+        vendaAtual.total += qtd*preco;
+        vendaAtual.totTrocas += troca;
+        document.getElementById('qtd_'+i).value=0;
+        document.getElementById('preco_'+i).value=0;
+        document.getElementById('troca_'+i).value=0;
+        document.getElementById('total_'+i).textContent='0.00';
+      }
+    });
+    if(vendaAtual.sabores.length>0){
+      vendas.push(vendaAtual);
+      save('vendas',vendas);
+      renderVendasTable();
+      carregarHistorico();
+      atualizarTotalGeral();
+      alert('Venda registrada!');
+    }else{
+      alert('Nenhum sabor adicionado!');
+    }
+  }
+
+  function renderVendasTable(){
+    const vendas=load('vendas');
+    const pts=load('pontos');
+    const sb=load('sabores');
+    const tbody=document.querySelector('#vendasTable tbody');
+    tbody.innerHTML='';
+    vendas.forEach(v=>{
+      const saboresStr=v.sabores.map(s=>{
+        let texto = `${sb[s.saborIndex].nome} (Qtd: ${s.qtd}`;
+        if(s.troca>0) texto += ` / Troca: ${s.troca}`;
+        texto += `)`;
+        return texto;
+      }).join(', ');
+      tbody.innerHTML+=`<tr>
+        <td>${pts[v.pontoIndex].nome}</td>
+        <td>${v.data}</td>
+        <td>${saboresStr}</td>
+        <td>${v.total.toFixed(2)}</td>
+        <td>${v.totTrocas}</td>
+      </tr>`;
+    });
+  }
+
+  // HISTÓRICO
+  function carregarHistorico(){
+    const pIndex=document.getElementById('historicoPonto').value;
+    const vendas=load('vendas').filter(v=>v.pontoIndex==pIndex);
+    const sb=load('sabores');
+    const tbody=document.querySelector('#historicoTable tbody');
+    tbody.innerHTML='';
+    vendas.forEach(v=>{
+      const totalProdutos = v.sabores.reduce((acc,s)=>acc + s.qtd, 0); // total de produtos vendidos
+      const saboresStr=v.sabores.map(s=>{
+        let texto = `${sb[s.saborIndex].nome} (Qtd: ${s.qtd}`;
+        if(s.troca>0) texto += ` / Troca: ${s.troca}`;
+        texto += `)`;
+        return texto;
+      }).join(', ');
+
+      tbody.innerHTML+=`<tr>
+        <td>${v.data}</td>
+        <td>${saboresStr}</td>
+        <td>${totalProdutos}</td>
+        <td>${v.totTrocas}</td>
+      </tr>`;
+    });
+  }
+
+  // Inicialização
+  renderPontos(); renderPontosSelect(); renderSabores(); renderVendasForm(); renderVendasTable();
+</script>
+</body>
+</html>
